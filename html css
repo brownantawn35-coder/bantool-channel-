@@ -1,0 +1,1489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ChannelGuard — WhatsApp Channel Moderation</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --green:#25D366;--green-dark:#1fb457;--teal:#075E54;--teal-600:#128C7E;
+  --ink:#0b141a;--bg:#f1f5f4;--card:#fff;--muted:#667781;--border:#e5eae9;
+  --danger:#e5484d;--warn:#f5a524;--blue:#3b82f6;
+  --radius:16px;--shadow-sm:0 1px 2px rgba(11,20,26,.05);
+  --shadow-md:0 1px 2px rgba(11,20,26,.04),0 14px 30px -18px rgba(11,20,26,.35);
+}
+html,body{height:100%}
+body{font-family:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased}
+button{font-family:inherit}
+svg{display:block}
+
+/* ============ SHELL ============ */
+.app{display:flex;min-height:100vh}
+
+/* ============ SIDEBAR ============ */
+.sidebar{width:256px;flex:0 0 256px;height:100vh;position:sticky;top:0;display:flex;flex-direction:column;padding:20px 14px 14px;background:radial-gradient(130% 55% at 0% 0%,#10352c 0%,#0b141a 58%);color:#e9edef;z-index:60}
+.brand{display:flex;align-items:center;gap:11px;padding:2px 8px 22px}
+.brand-logo{width:38px;height:38px;border-radius:11px;flex:0 0 38px;background:linear-gradient(140deg,#25D366,#128C7E);display:grid;place-items:center;color:#04231a;box-shadow:0 8px 18px -8px rgba(37,211,102,.9)}
+.brand-logo svg{width:21px;height:21px}
+.brand-name{font-size:15px;font-weight:700;letter-spacing:-.01em;color:#fff}
+.brand-sub{font-size:10.5px;color:#8696a0;letter-spacing:.05em;text-transform:uppercase;font-weight:600}
+.nav{display:flex;flex-direction:column;gap:3px;flex:1;overflow-y:auto}
+.nav::-webkit-scrollbar{width:0}
+.nav-label{font-size:10px;text-transform:uppercase;letter-spacing:.11em;color:#5c6c75;font-weight:700;padding:16px 12px 8px}
+.nav-item{display:flex;align-items:center;gap:11px;width:100%;padding:10px 12px;border:0;border-radius:10px;background:none;color:#aebac1;font-size:13.5px;font-weight:500;cursor:pointer;transition:.18s;text-align:left}
+.nav-item svg{width:18px;height:18px;flex:0 0 18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.nav-item:hover{background:rgba(255,255,255,.06);color:#e9edef}
+.nav-item.active{background:rgba(37,211,102,.14);color:var(--green);box-shadow:inset 0 0 0 1px rgba(37,211,102,.2)}
+.nav-item .badge{margin-left:auto;font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;background:rgba(255,255,255,.1);color:#e9edef}
+.nav-item.active .badge{background:rgba(37,211,102,.22);color:var(--green)}
+.nav-item .badge.red{background:rgba(229,72,77,.2);color:#ff8f92}
+.user-card{display:flex;align-items:center;gap:10px;padding:10px;border-radius:12px;background:rgba(255,255,255,.05);margin-top:14px;cursor:pointer;transition:.18s}
+.user-card:hover{background:rgba(255,255,255,.09)}
+.avatar-sm{width:34px;height:34px;flex:0 0 34px;border-radius:50%;background:linear-gradient(140deg,#25D366,#128C7E);display:grid;place-items:center;font-size:12px;font-weight:700;color:#04231a}
+.u-name{font-size:13px;font-weight:600;color:#e9edef}
+.u-role{font-size:11px;color:#8696a0}
+
+/* ============ MAIN ============ */
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.topbar{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:14px;padding:13px 28px;background:rgba(255,255,255,.86);backdrop-filter:blur(14px);border-bottom:1px solid var(--border)}
+.search{position:relative;flex:1;max-width:440px}
+.search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:16px;height:16px;stroke:#8696a0;fill:none;stroke-width:2;stroke-linecap:round}
+.search input{width:100%;padding:10px 14px 10px 36px;font-size:13.5px;font-family:inherit;border:1px solid var(--border);border-radius:10px;background:#f7faf9;color:var(--ink);transition:.18s}
+.search input::placeholder{color:#9aa9b1}
+.search input:focus{outline:none;background:#fff;border-color:var(--green);box-shadow:0 0 0 3px rgba(37,211,102,.14)}
+.topbar-right{margin-left:auto;display:flex;align-items:center;gap:10px}
+.mode-pill{display:flex;align-items:center;gap:7px;font-size:11.5px;font-weight:700;padding:6px 11px;border-radius:999px;border:1px solid}
+.mode-pill.local{color:#0f8a4e;background:rgba(37,211,102,.1);border-color:rgba(37,211,102,.28)}
+.mode-pill.remote{color:#1d4ed8;background:rgba(59,130,246,.1);border-color:rgba(59,130,246,.3)}
+.mode-pill .dot{width:6px;height:6px;border-radius:50%;background:currentColor;box-shadow:0 0 0 3px rgba(37,211,102,.25);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.icon-btn{width:38px;height:38px;border-radius:10px;border:1px solid var(--border);background:#fff;display:grid;place-items:center;cursor:pointer;color:#54656f;transition:.18s;position:relative}
+.icon-btn:hover{background:#f3f7f6;color:var(--ink)}
+.icon-btn svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.mobile-only{display:none}
+.content{padding:26px 28px 56px;max-width:1440px;width:100%}
+.view{display:none}
+.view.active{display:block;animation:fade .35s ease}
+@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+.page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+.page-head h1{font-size:24px;font-weight:700;letter-spacing:-.025em}
+.page-head p{color:var(--muted);font-size:13.5px;margin-top:3px}
+
+/* ============ STATS ============ */
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(212px,1fr));gap:14px;margin-bottom:20px}
+.stat-card{background:#fff;border:1px solid var(--border);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow-sm);transition:.22s}
+.stat-card:hover{transform:translateY(-2px);box-shadow:var(--shadow-md)}
+.stat-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.stat-icon{width:38px;height:38px;border-radius:11px;display:grid;place-items:center}
+.stat-icon svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.i-green{background:rgba(37,211,102,.14);color:#0f8a4e}
+.i-blue{background:rgba(59,130,246,.12);color:#2563eb}
+.i-red{background:rgba(229,72,77,.12);color:#dc2626}
+.i-amber{background:rgba(245,165,36,.14);color:#b45309}
+.stat-value{font-size:27px;font-weight:700;letter-spacing:-.035em;line-height:1}
+.stat-label{font-size:12.5px;color:var(--muted);margin-top:6px;font-weight:500}
+.stat-delta{font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px}
+.d-up{background:rgba(37,211,102,.13);color:#0f8a4e}
+.d-down{background:rgba(229,72,77,.12);color:#dc2626}
+.d-neutral{background:#f1f5f4;color:#667781}
+
+/* ============ CARDS / DASH ============ */
+.dash-grid{display:grid;grid-template-columns:1.55fr 1fr;gap:14px}
+.card{background:#fff;border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-sm)}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px;border-bottom:1px solid var(--border)}
+.card-head h3{font-size:14px;font-weight:700;letter-spacing:-.01em}
+.card-body{padding:18px}
+.chart{display:flex;align-items:flex-end;gap:12px;height:190px;padding-top:22px}
+.bar-col{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:8px}
+.bar-value{font-size:11px;font-weight:700;color:#8798a1}
+.bar{width:100%;border-radius:8px 8px 3px 3px;background:linear-gradient(180deg,#2fe075,#128C7E);transition:height .7s cubic-bezier(.34,1.2,.64,1),filter .2s;min-height:6px}
+.bar:hover{filter:brightness(1.1)}
+.bar.peak{background:linear-gradient(180deg,#25D366,#075E54)}
+.bar-label{font-size:11px;color:#8798a1;font-weight:600}
+.activity{list-style:none;padding:6px 0;max-height:340px;overflow-y:auto}
+.activity li{display:flex;gap:11px;padding:10px 18px}
+.act-dot{width:26px;height:26px;flex:0 0 26px;border-radius:50%;display:grid;place-items:center;margin-top:1px}
+.act-dot svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}
+.act-dot.red{background:#fee2e2;color:#dc2626}
+.act-dot.green{background:#dcfce7;color:#16a34a}
+.act-dot.amber{background:#fef3c7;color:#d97706}
+.act-text{font-size:12.8px;color:#475569;line-height:1.45}
+.act-text b{color:var(--ink);font-weight:600}
+.act-time{font-size:11px;color:#94a3b8;margin-top:2px}
+
+/* ============ SEVERITY ============ */
+.sev{font-size:10.5px;font-weight:800;padding:4px 9px;border-radius:6px;text-transform:uppercase;letter-spacing:.05em;white-space:nowrap}
+.sev.critical{background:#fee2e2;color:#b91c1c}
+.sev.high{background:#ffedd5;color:#c2410c}
+.sev.medium{background:#fef9c3;color:#a16207}
+.sev.low{background:#e0f2fe;color:#0369a1}
+
+/* ============ TABLE ============ */
+.table-card{overflow:hidden}
+.table-toolbar{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--border);flex-wrap:wrap}
+.table-toolbar .search{max-width:280px}
+.filters{display:flex;gap:7px;margin-left:auto;flex-wrap:wrap}
+.chip{font-size:12px;font-weight:600;padding:6px 12px;border-radius:999px;border:1px solid var(--border);background:#fff;color:var(--muted);cursor:pointer;transition:.16s}
+.chip:hover{background:#f4f7f6;color:var(--ink)}
+.chip.active{background:rgba(37,211,102,.13);border-color:rgba(37,211,102,.4);color:#0f8a4e}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:860px}
+thead th{text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:#8798a1;font-weight:700;padding:11px 18px;background:#fafcfb;border-bottom:1px solid var(--border);white-space:nowrap}
+tbody td{padding:13px 18px;border-bottom:1px solid #f0f4f3;font-size:13.5px;vertical-align:middle}
+tbody tr{transition:background .15s}
+tbody tr:hover{background:#fafcfb}
+tbody tr:last-child td{border-bottom:0}
+.ta-right{text-align:right}
+.ch-cell{display:flex;align-items:center;gap:11px}
+.ch-avatar{width:38px;height:38px;flex:0 0 38px;border-radius:11px;display:grid;place-items:center;font-size:12.5px;font-weight:700;color:#fff;letter-spacing:.02em}
+.ch-name{font-weight:600;font-size:13.5px;color:var(--ink);white-space:nowrap}
+.ch-handle{font-size:11.5px;color:#8fa0a8;margin-top:1px;white-space:nowrap}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;padding:5px 10px;border-radius:999px;white-space:nowrap}
+.pill i{width:6px;height:6px;border-radius:50%;background:currentColor}
+.pill.ok{background:rgba(37,211,102,.13);color:#0f8a4e}
+.pill.bad{background:#fee2e2;color:#dc2626}
+.pill.warn{background:#fef3c7;color:#b45309}
+.reports{font-weight:700;font-size:13px;color:#334155}
+.reports.high{color:#dc2626}
+.actions-cell{display:flex;gap:8px;justify-content:flex-end}
+.empty{padding:56px 20px;text-align:center;color:var(--muted)}
+.empty svg{width:36px;height:36px;margin:0 auto 12px;stroke:#c3cfcd;fill:none;stroke-width:1.6}
+.empty h4{font-size:14px;color:var(--ink);margin-bottom:4px}
+.empty p{font-size:12.5px}
+
+/* ============ BUTTONS ============ */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;font-size:13px;font-weight:600;padding:9px 15px;border-radius:10px;border:1px solid transparent;cursor:pointer;transition:.16s;white-space:nowrap}
+.btn svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.btn-primary{background:var(--green);color:#04231a;box-shadow:0 8px 18px -10px rgba(37,211,102,.95)}
+.btn-primary:hover:not(:disabled){background:var(--green-dark);transform:translateY(-1px)}
+.btn-ghost{background:#fff;border-color:var(--border);color:#3b4a52}
+.btn-ghost:hover:not(:disabled){background:#f5f8f7;border-color:#d3dedb}
+.btn-danger{background:#fff;border-color:#fbd5d5;color:#dc2626}
+.btn-danger:hover:not(:disabled){background:#dc2626;border-color:#dc2626;color:#fff}
+.btn-success{background:#fff;border-color:#bbf7d0;color:#16a34a}
+.btn-success:hover:not(:disabled){background:#16a34a;border-color:#16a34a;color:#fff}
+.btn-sm{padding:6px 11px;font-size:12.5px;border-radius:9px}
+
+/* ============ APPEALS ============ */
+.appeal-card{background:#fff;border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px;display:flex;gap:14px;align-items:flex-start;box-shadow:var(--shadow-sm);margin-bottom:12px;transition:.2s}
+.appeal-card:hover{box-shadow:var(--shadow-md);transform:translateY(-1px)}
+.appeal-main{flex:1;min-width:0}
+.appeal-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.appeal-top h4{font-size:14px;font-weight:700}
+.appeal-reason{font-size:12.8px;color:#475569}
+.appeal-meta{font-size:11.5px;color:#94a3b8;margin-top:6px}
+.appeal-actions{display:flex;gap:8px;flex-shrink:0}
+
+/* ============ SETTINGS ============ */
+.settings-grid{display:grid;gap:14px;max-width:840px}
+.setting-row{display:flex;align-items:center;gap:16px;padding:15px 18px;border-bottom:1px solid var(--border)}
+.setting-row:last-child{border-bottom:0}
+.setting-row .st{flex:1}
+.setting-row h4{font-size:13.5px;font-weight:600}
+.setting-row p{font-size:12.5px;color:var(--muted);margin-top:2px}
+.switch{position:relative;width:44px;height:24px;flex:0 0 44px}
+.switch input{opacity:0;width:0;height:0}
+.slider{position:absolute;inset:0;background:#cbd5e1;border-radius:999px;transition:.25s;cursor:pointer}
+.slider::before{content:"";position:absolute;width:18px;height:18px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.25s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.switch input:checked + .slider{background:var(--green)}
+.switch input:checked + .slider::before{transform:translateX(20px)}
+
+/* ============ MODAL ============ */
+.overlay{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(11,20,26,.55);backdrop-filter:blur(4px);opacity:0;pointer-events:none;transition:.25s}
+.overlay.open{opacity:1;pointer-events:auto}
+.modal{width:560px;max-width:100%;max-height:92vh;overflow:auto;background:#fff;border-radius:18px;box-shadow:0 30px 70px -22px rgba(11,20,26,.55);transform:translateY(16px) scale(.97);transition:.3s cubic-bezier(.34,1.4,.64,1)}
+.modal.wide{width:720px}
+.overlay.open .modal{transform:none}
+.modal-head{display:flex;align-items:flex-start;gap:12px;padding:20px 20px 16px;border-bottom:1px solid var(--border)}
+.modal-icon{width:40px;height:40px;flex:0 0 40px;border-radius:12px;background:#fee2e2;color:#dc2626;display:grid;place-items:center}
+.modal-icon svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.modal-head h3{font-size:16px;font-weight:700;letter-spacing:-.01em}
+.modal-head p{font-size:12.5px;color:var(--muted);margin-top:2px}
+.modal-close{margin-left:auto;width:32px;height:32px;border-radius:9px;border:0;background:#f4f7f6;color:#667781;cursor:pointer;display:grid;place-items:center;transition:.16s;flex:0 0 32px}
+.modal-close:hover{background:#e8efed;color:var(--ink)}
+.modal-close svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round}
+.modal-body{padding:18px 20px}
+.warn-banner{display:flex;gap:10px;background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:11px;padding:11px 13px;font-size:12.3px;line-height:1.45;margin-bottom:16px}
+.warn-banner svg{width:16px;height:16px;flex:0 0 16px;margin-top:1px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.field{margin-bottom:15px}
+.field:last-child{margin-bottom:0}
+.field label{display:block;font-size:12.5px;font-weight:600;margin-bottom:6px;color:#334155}
+.field label .req{color:#dc2626}
+.field select,.field textarea,.field input[type=text]{width:100%;font-family:inherit;font-size:13.5px;padding:10px 12px;color:var(--ink);border:1px solid var(--border);border-radius:10px;background:#fff;transition:.16s}
+.field textarea{resize:vertical;min-height:76px}
+.field select:focus,.field textarea:focus,.field input:focus{outline:none;border-color:var(--green);box-shadow:0 0 0 3px rgba(37,211,102,.15)}
+.field .hint{font-size:11.5px;color:#94a3b8;margin-top:5px}
+.field.error select,.field.error textarea,.field.error input{border-color:#f87171;box-shadow:0 0 0 3px rgba(248,113,113,.16)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.modal-foot{display:flex;justify-content:flex-end;gap:10px;padding:15px 20px;border-top:1px solid var(--border);background:#fafcfb}
+
+/* ============ DROPZONE / EVIDENCE ============ */
+.dropzone{border:2px dashed #cbd5e1;border-radius:12px;padding:20px;text-align:center;cursor:pointer;transition:.18s;background:#fafcfb}
+.dropzone:hover,.dropzone.drag{border-color:var(--green);background:rgba(37,211,102,.05)}
+.dropzone svg{width:28px;height:28px;margin:0 auto 8px;stroke:#94a3b8;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.dropzone p{font-size:12.5px;color:#475569;font-weight:500}
+.dropzone small{font-size:11px;color:#94a3b8;display:block;margin-top:3px}
+.file-list{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.file-item{display:flex;align-items:center;gap:10px;padding:9px 11px;border:1px solid var(--border);border-radius:10px;background:#fff}
+.file-thumb{width:34px;height:34px;flex:0 0 34px;border-radius:8px;display:grid;place-items:center;background:#f1f5f4;color:#54656f;overflow:hidden}
+.file-thumb img{width:100%;height:100%;object-fit:cover}
+.file-thumb svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.file-info{flex:1;min-width:0}
+.file-name{font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.file-size{font-size:11px;color:#94a3b8}
+.file-remove{width:26px;height:26px;border:0;border-radius:7px;background:#f4f7f6;color:#667781;cursor:pointer;display:grid;place-items:center;flex:0 0 26px}
+.file-remove:hover{background:#fee2e2;color:#dc2626}
+.file-remove svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round}
+
+/* evidence grid in reports view */
+.evidence-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;margin-top:12px}
+.evidence-tile{border:1px solid var(--border);border-radius:10px;overflow:hidden;cursor:pointer;transition:.18s;background:#fafcfb}
+.evidence-tile:hover{border-color:var(--green);transform:translateY(-2px);box-shadow:var(--shadow-md)}
+.evidence-tile .thumb{aspect-ratio:1;display:grid;place-items:center;background:#eef4f2;color:#54656f;overflow:hidden}
+.evidence-tile .thumb img{width:100%;height:100%;object-fit:cover}
+.evidence-tile .thumb svg{width:28px;height:28px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.evidence-tile .meta{padding:6px 8px;font-size:10.5px;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.evidence-viewer{display:grid;place-items:center;min-height:200px;background:#0b141a;border-radius:12px;overflow:hidden}
+.evidence-viewer img,.evidence-viewer video{max-width:100%;max-height:60vh;display:block}
+.evidence-viewer iframe{width:100%;height:60vh;border:0;background:#fff}
+.evidence-viewer .fallback{color:#94a3b8;padding:40px;text-align:center;font-size:13px}
+
+/* ============ TOASTS ============ */
+#toasts{position:fixed;right:20px;bottom:20px;z-index:200;display:flex;flex-direction:column;gap:10px;max-width:360px}
+.toast{display:flex;align-items:flex-start;gap:10px;background:#0b141a;color:#e9edef;padding:12px 14px;border-radius:12px;font-size:12.8px;line-height:1.45;box-shadow:0 18px 44px -14px rgba(11,20,26,.65);border-left:3px solid var(--green);transform:translateX(120%);transition:.38s cubic-bezier(.34,1.4,.64,1)}
+.toast.show{transform:none}
+.toast.danger{border-left-color:#ef4444}
+.toast.info{border-left-color:#3b82f6}
+.toast.warn{border-left-color:#f59e0b}
+.toast svg{width:17px;height:17px;flex:0 0 17px;margin-top:1px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+
+/* ============ SCRIM / RESPONSIVE ============ */
+.scrim{position:fixed;inset:0;background:rgba(11,20,26,.5);z-index:55;opacity:0;pointer-events:none;transition:.25s}
+.scrim.show{opacity:1;pointer-events:auto}
+@media(max-width:1080px){.dash-grid{grid-template-columns:1fr}}
+@media(max-width:900px){
+  .mobile-only{display:grid}
+  .sidebar{position:fixed;left:0;top:0;transform:translateX(-100%);transition:transform .28s cubic-bezier(.4,0,.2,1)}
+  .sidebar.open{transform:none;box-shadow:0 0 60px rgba(0,0,0,.4)}
+  .content{padding:18px 16px 48px}
+  .topbar{padding:12px 16px}
+  .page-head h1{font-size:21px}
+}
+@media(max-width:560px){
+  .row2{grid-template-columns:1fr}
+  .filters{margin-left:0;width:100%}
+  .table-toolbar .search{max-width:100%}
+  #toasts{left:16px;right:16px;max-width:none}
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-logo">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 4 5v6c0 5 3.4 8.6 8 10 4.6-1.4 8-5 8-10V5l-8-3Zm-1.2 13.4-3-3 1.4-1.4 1.6 1.6 3.8-3.8 1.4 1.4-5.2 5.2Z"/></svg>
+      </div>
+      <div>
+        <div class="brand-name">ChannelGuard</div>
+        <div class="brand-sub">Moderation Suite</div>
+      </div>
+    </div>
+
+    <nav class="nav">
+      <div class="nav-label">Main</div>
+      <button class="nav-item active" data-view="dashboard">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><rect x="14" y="14" width="7" height="7" rx="1.6"/></svg>
+        Dashboard
+      </button>
+      <button class="nav-item" data-view="channels">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4"/><path d="M4.9 4.9a10 10 0 0 0 0 14.2"/><path d="M19.1 4.9a10 10 0 0 1 0 14.2"/></svg>
+        Channels <span class="badge" id="navChannelCount">0</span>
+      </button>
+      <button class="nav-item" data-view="reports">
+        <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 13h6M9 17h4"/></svg>
+        Reports <span class="badge" id="navReportCount">0</span>
+      </button>
+      <button class="nav-item" data-view="appeals">
+        <svg viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></svg>
+        Appeals <span class="badge red" id="navAppealCount">0</span>
+      </button>
+
+      <div class="nav-label">System</div>
+      <button class="nav-item" data-view="settings">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+        Settings
+      </button>
+    </nav>
+
+    <div class="user-card">
+      <div class="avatar-sm">AK</div>
+      <div><div class="u-name">Aarav Khan</div><div class="u-role">Trust &amp; Safety</div></div>
+    </div>
+  </aside>
+
+  <div class="scrim" id="scrim"></div>
+
+  <!-- MAIN -->
+  <div class="main">
+    <header class="topbar">
+      <button class="icon-btn mobile-only" id="menuBtn" aria-label="Menu">
+        <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
+      <div class="search">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>
+        <input type="text" id="globalSearch" placeholder="Search channels, handles or report IDs…" />
+      </div>
+      <div class="topbar-right">
+        <div class="mode-pill local" id="modePill"><span class="dot"></span> Local engine</div>
+        <button class="icon-btn" title="Notifications" onclick="toast('No new notifications','info')">
+          <svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+        </button>
+        <div class="avatar-sm">AK</div>
+      </div>
+    </header>
+
+    <main class="content">
+      <!-- DASHBOARD -->
+      <section class="view active" id="view-dashboard">
+        <div class="page-head">
+          <div><h1>Overview</h1><p>Live moderation state across all monitored channels.</p></div>
+          <button class="btn btn-primary" onclick="openReportModal()">
+            <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg> File report
+          </button>
+        </div>
+        <div class="stats-grid" id="statsGrid"></div>
+        <div class="dash-grid">
+          <div class="card">
+            <div class="card-head"><h3>Reports — last 7 days</h3><span class="chip active" style="pointer-events:none">Weekly</span></div>
+            <div class="card-body"><div class="chart" id="chart"></div></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>Recent activity</h3><span class="chip" style="pointer-events:none">Live</span></div>
+            <ul class="activity" id="activityList"></ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- CHANNELS -->
+      <section class="view" id="view-channels">
+        <div class="page-head">
+          <div><h1>Channels</h1><p id="channelsSub">—</p></div>
+          <button class="btn btn-primary" onclick="openReportModal()">
+            <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg> File report
+          </button>
+        </div>
+        <div class="card table-card">
+          <div class="table-toolbar">
+            <div class="search">
+              <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>
+              <input type="text" id="channelSearch" placeholder="Filter channels…" />
+            </div>
+            <div class="filters" id="channelFilters">
+              <button class="chip active" data-filter="all">All</button>
+              <button class="chip" data-filter="active">Active</button>
+              <button class="chip" data-filter="banned">Banned</button>
+              <button class="chip" data-filter="pending">Under review</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Channel</th><th>Category</th><th>Subscribers</th><th>Risk score</th><th>Reports</th><th>Status</th><th class="ta-right">Actions</th></tr></thead>
+              <tbody id="channelRows"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- REPORTS -->
+      <section class="view" id="view-reports">
+        <div class="page-head">
+          <div><h1>Reports &amp; Evidence</h1><p>Every filed report, its violation type, and attached evidence.</p></div>
+          <button class="btn btn-primary" onclick="openReportModal()">
+            <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg> File report
+          </button>
+        </div>
+        <div class="card table-card">
+          <div class="table-toolbar">
+            <div class="search">
+              <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>
+              <input type="text" id="reportSearch" placeholder="Search report ID or channel…" />
+            </div>
+            <div class="filters" id="severityFilters">
+              <button class="chip active" data-sev="all">All</button>
+              <button class="chip" data-sev="critical">Critical</button>
+              <button class="chip" data-sev="high">High</button>
+              <button class="chip" data-sev="medium">Medium</button>
+              <button class="chip" data-sev="low">Low</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Report</th><th>Channel</th><th>Violation</th><th>Severity</th><th>Evidence</th><th>Reporter</th><th>Filed</th><th class="ta-right">Actions</th></tr></thead>
+              <tbody id="reportRows"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- APPEALS -->
+      <section class="view" id="view-appeals">
+        <div class="page-head">
+          <div><h1>Appeals</h1><p>Banned channels contesting enforcement. Review and decide.</p></div>
+        </div>
+        <div id="appealList"></div>
+      </section>
+
+      <!-- SETTINGS -->
+      <section class="view" id="view-settings">
+        <div class="page-head">
+          <div><h1>Settings</h1><p>Configure moderation thresholds and enforcement behaviour.</p></div>
+        </div>
+        <div class="settings-grid" id="settingsGrid"></div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- ============ REPORT MODAL ============ -->
+<div class="overlay" id="reportOverlay">
+  <div class="modal wide" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <div class="modal-icon">
+        <svg viewBox="0 0 24 24"><path d="M12 9v4"/><path d="M12 17h.01"/><circle cx="12" cy="12" r="9"/></svg>
+      </div>
+      <div><h3>File a report</h3><p>Reports are logged with evidence and affect channel risk score.</p></div>
+      <button class="modal-close" onclick="closeReportModal()" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div class="warn-banner">
+        <svg viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+        <span>Reports contribute to the channel's rolling 24h risk score. Crossing the threshold triggers an automatic ban.</span>
+      </div>
+
+      <div class="field" id="fChannel">
+        <label for="rChannel">Channel <span class="req">*</span></label>
+        <select id="rChannel"></select>
+      </div>
+
+      <div class="row2">
+        <div class="field" id="fViolation">
+          <label for="rViolation">Violation type <span class="req">*</span></label>
+          <select id="rViolation">
+            <option value="">Select a violation…</option>
+          </select>
+        </div>
+        <div class="field" id="fSeverity">
+          <label for="rSeverity">Severity <span class="req">*</span></label>
+          <select id="rSeverity">
+            <option value="low">Low (weight 1)</option>
+            <option value="medium">Medium (weight 2)</option>
+            <option value="high">High (weight 5)</option>
+            <option value="critical">Critical (weight 10)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field" id="fDescription">
+        <label for="rDescription">Description <span class="req">*</span></label>
+        <textarea id="rDescription" maxlength="600" placeholder="Describe what was observed. Be specific — this is part of the audit log."></textarea>
+        <div class="hint"><span id="descCount">0</span> / 600 characters · minimum 10</div>
+      </div>
+
+      <div class="row2">
+        <div class="field">
+          <label for="rReporter">Reporter</label>
+          <input type="text" id="rReporter" value="Aarav Khan" />
+        </div>
+        <div class="field">
+          <label for="rDuration">Ban duration (if auto-banned)</label>
+          <select id="rDuration">
+            <option>24 hours</option>
+            <option selected>7 days</option>
+            <option>30 days</option>
+            <option>Permanent</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Evidence <span style="color:#94a3b8;font-weight:400">(optional · max 5 files · 10 MB each)</span></label>
+        <div class="dropzone" id="dropzone">
+          <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5"/><path d="M12 3v12"/></svg>
+          <p>Click to attach, or drop files here</p>
+          <small>JPEG, PNG, GIF, WebP, MP4, PDF</small>
+        </div>
+        <input type="file" id="fileInput" multiple accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,application/pdf" style="display:none" />
+        <div class="file-list" id="fileList"></div>
+      </div>
+
+      <label style="display:flex;align-items:center;gap:9px;font-size:12.5px;color:#475569;margin-top:6px;cursor:pointer">
+        <input type="checkbox" id="rEscalate" style="width:16px;height:16px;accent-color:#dc2626" />
+        Escalate to immediate ban (admin override)
+      </label>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="closeReportModal()">Cancel</button>
+      <button class="btn btn-primary" id="submitReportBtn" onclick="submitReport()">Submit report</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ EVIDENCE VIEWER ============ -->
+<div class="overlay" id="evidenceOverlay">
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <div class="modal-icon" style="background:#e0f2fe;color:#0369a1">
+        <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+      </div>
+      <div><h3 id="evTitle">Evidence</h3><p id="evMeta">—</p></div>
+      <button class="modal-close" onclick="closeEvidence()" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div class="evidence-viewer" id="evViewer"></div>
+    </div>
+    <div class="modal-foot">
+      <a class="btn btn-ghost" id="evDownload" download>Download</a>
+      <button class="btn btn-ghost" onclick="closeEvidence()">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ CONFIRM MODAL ============ -->
+<div class="overlay" id="confirmOverlay">
+  <div class="modal" style="width:440px">
+    <div class="modal-head">
+      <div class="modal-icon" style="background:#fef3c7;color:#b45309">
+        <svg viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+      </div>
+      <div><h3 id="cfTitle">Confirm</h3><p id="cfMsg">—</p></div>
+      <button class="modal-close" onclick="closeConfirm()" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="modal-foot" style="background:#fff;border-top:0">
+      <button class="btn btn-ghost" onclick="closeConfirm()">Cancel</button>
+      <button class="btn btn-primary" id="cfOk" style="background:#dc2626;color:#fff">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<div id="toasts"></div>
+
+<script>
+/* ============================================================================
+   ChannelGuard — real moderation engine
+   Works in two modes:
+     • "remote" — talks to a REST backend at /api/* (see server.js)
+     • "local"  — falls back to an in-browser IndexedDB database
+   Both modes expose the same API surface, so the UI is identical.
+   ============================================================================ */
+
+/* ------------------------------------------------------------------ utils */
+const $ = id => document.getElementById(id);
+const uid = (p='') => p + crypto.randomUUID().slice(0,8).toUpperCase();
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const initials = n => n.split(' ').filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase();
+const fmtSubs = n => n>=1e6 ? (n/1e6).toFixed(1).replace(/\.0$/,'')+'M' : n>=1e3 ? Math.round(n/1e3)+'K' : String(n);
+const fmtBytes = b => b<1024 ? b+' B' : b<1048576 ? (b/1024).toFixed(1)+' KB' : (b/1048576).toFixed(1)+' MB';
+function timeAgo(iso){
+  const s = (Date.now() - new Date(iso).getTime())/1000;
+  if (s < 60) return 'just now';
+  if (s < 3600) return Math.floor(s/60)+'m ago';
+  if (s < 86400) return Math.floor(s/3600)+'h ago';
+  if (s < 604800) return Math.floor(s/86400)+'d ago';
+  return new Date(iso).toLocaleDateString();
+}
+function daysAgo(n){ const d = new Date(); d.setDate(d.getDate()-n); d.setHours(10+Math.floor(Math.random()*8),Math.floor(Math.random()*60),0,0); return d.toISOString(); }
+
+/* ------------------------------------------------------------------ IndexedDB */
+let _db = null;
+function openDB(){
+  if (_db) return Promise.resolve(_db);
+  return new Promise((res, rej) => {
+    const req = indexedDB.open('channelguard', 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains('channels')) db.createObjectStore('channels', { keyPath:'id' });
+      if (!db.objectStoreNames.contains('reports')) {
+        const s = db.createObjectStore('reports', { keyPath:'id' });
+        s.createIndex('channel_id','channel_id');
+      }
+      if (!db.objectStoreNames.contains('violations')) {
+        const s = db.createObjectStore('violations', { keyPath:'id', autoIncrement:true });
+        s.createIndex('channel_id','channel_id');
+      }
+      if (!db.objectStoreNames.contains('evidence')) {
+        const s = db.createObjectStore('evidence', { keyPath:'id' });
+        s.createIndex('report_id','report_id');
+      }
+      if (!db.objectStoreNames.contains('appeals')) db.createObjectStore('appeals', { keyPath:'id' });
+      if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta', { keyPath:'key' });
+    };
+    req.onsuccess = () => { _db = req.result; res(_db); };
+    req.onerror = () => rej(req.error);
+  });
+}
+const reqP = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+async function dbAll(store){ const db = await openDB(); return reqP(db.transaction(store).objectStore(store).getAll()); }
+async function dbGet(store, key){ const db = await openDB(); return reqP(db.transaction(store).objectStore(store).get(key)); }
+async function dbPut(store, val){
+  const db = await openDB();
+  return new Promise((res, rej) => {
+    const t = db.transaction(store, 'readwrite');
+    t.objectStore(store).put(val);
+    t.oncomplete = () => res(val);
+    t.onerror = () => rej(t.error);
+    t.onabort = () => rej(t.error);
+  });
+}
+async function dbDelete(store, key){
+  const db = await openDB();
+  return new Promise((res, rej) => {
+    const t = db.transaction(store, 'readwrite');
+    t.objectStore(store).delete(key);
+    t.oncomplete = () => res();
+    t.onerror = () => rej(t.error);
+  });
+}
+
+/* ------------------------------------------------------------------ domain constants */
+const VIOLATION_TYPES = [
+  { value:'Spam & bulk messaging',       defaultSeverity:'medium'   },
+  { value:'Impersonation',               defaultSeverity:'high'     },
+  { value:'Illegal content',             defaultSeverity:'critical' },
+  { value:'Harassment & abuse',          defaultSeverity:'high'     },
+  { value:'Copyright violation',         defaultSeverity:'medium'   },
+  { value:'Misleading information',      defaultSeverity:'medium'   },
+  { value:'Gambling promotion',          defaultSeverity:'high'     },
+  { value:'Other policy violation',      defaultSeverity:'low'      }
+];
+const SEVERITY_WEIGHTS = { critical:10, high:5, medium:2, low:1 };
+const DEFAULT_SETTINGS = {
+  scoreThreshold: 20,
+  countThreshold: 10,
+  windowHours: 24,
+  autoBan: true,
+  allowAppeals: true,
+  defaultDuration: '7 days',
+  notifyAdmins: true
+};
+const ALLOWED_TYPES = ['image/jpeg','image/png','image/gif','image/webp','video/mp4','application/pdf'];
+const MAX_FILE_BYTES = 10 * 1024 * 1024;
+const MAX_FILES = 5;
+
+/* ------------------------------------------------------------------ seed */
+function seedChannels(){
+  return [
+    { id:'CH-10234', name:'Tech Pulse Daily',       handle:'@techpulse',        category:'Technology',    subscribers:1240000, status:'active',  color:'#128C7E' },
+    { id:'CH-10235', name:'Crypto Signals VIP',     handle:'@cryptosignalsvip', category:'Finance',       subscribers:842000,  status:'active',  color:'#f59e0b' },
+    { id:'CH-10236', name:'Health & Wellness Hub',  handle:'@wellnesshub',      category:'Health',        subscribers:310000,  status:'active',  color:'#25D366' },
+    { id:'CH-10237', name:'Movie Downloads Free',   handle:'@freedownloads',    category:'Entertainment', subscribers:567000,  status:'banned',  color:'#ef4444' },
+    { id:'CH-10238', name:'Local News 24/7',        handle:'@localnews247',     category:'News',          subscribers:145000,  status:'active',  color:'#3b82f6' },
+    { id:'CH-10239', name:'Fashion Deals',          handle:'@fashiondeals',     category:'Shopping',      subscribers:98000,   status:'pending', color:'#a855f7' },
+    { id:'CH-10240', name:'Daily Motivation',       handle:'@dailymotivation',  category:'Lifestyle',     subscribers:2100000, status:'active',  color:'#06b6d4' },
+    { id:'CH-10241', name:'Job Alerts India',       handle:'@jobalerts',        category:'Career',        subscribers:730000,  status:'active',  color:'#ec4899' },
+    { id:'CH-10242', name:'Gambling Tips Pro',      handle:'@gamblingtips',     category:'Gambling',      subscribers:43000,   status:'banned',  color:'#ef4444' },
+    { id:'CH-10243', name:'Food Recipes',           handle:'@foodrecipes',      category:'Food',          subscribers:520000,  status:'active',  color:'#f97316' }
+  ];
+}
+function seedReports(){
+  // realistic history spread across the last 7 days
+  const rows = [
+    ['CH-10235','Spam & bulk messaging','medium','Broadcast sent 14 times in one hour', 'Reporter #4412', 0],
+    ['CH-10235','Misleading information','medium','Claimed guaranteed 400% returns','Reporter #4412', 0],
+    ['CH-10235','Spam & bulk messaging','medium','Duplicate forwarded campaign','Reporter #1190', 1],
+    ['CH-10237','Copyright violation','high','Full movies posted with download links','Reporter #2201', 2],
+    ['CH-10237','Copyright violation','critical','Licensed catalog redistributed','Reporter #2201', 2],
+    ['CH-10237','Illegal content','critical','Pirated premiere uploads','Reporter #2201', 3],
+    ['CH-10239','Spam & bulk messaging','medium','Repeated promo blasts','Reporter #7734', 1],
+    ['CH-10239','Misleading information','medium','Fake discount claims','Reporter #7734', 3],
+    ['CH-10242','Gambling promotion','high','Direct betting links shared','Reporter #5588', 1],
+    ['CH-10242','Illegal content','critical','Unlicensed betting operations','Reporter #5588', 2],
+    ['CH-10242','Gambling promotion','high','Daily odds broadcasts','Reporter #5588', 4],
+    ['CH-10242','Harassment & abuse','high','Abusive replies to subscribers','Reporter #5588', 5],
+    ['CH-10234','Misleading information','medium','Unverified tech leak claims','Reporter #9012', 2],
+    ['CH-10234','Other policy violation','low','Minor formatting spam','Reporter #9012', 6],
+    ['CH-10236','Misleading information','medium','Unproven medical claims','Reporter #3344', 3],
+    ['CH-10238','Misleading information','medium','Unverified breaking news','Reporter #6677', 4],
+    ['CH-10240','Spam & bulk messaging','low','Frequent motivational blasts','Reporter #8899', 5],
+    ['CH-10241','Impersonation','high','Pretends to be a government job portal','Reporter #1122', 2],
+    ['CH-10243','Other policy violation','low','Off-topic cross-promotion','Reporter #4455', 6],
+    ['CH-10235','Impersonation','high','Copied branding from a verified channel','Reporter #4412', 6],
+    ['CH-10237','Illegal content','critical','Paywalled content bypass','Reporter #2201', 6]
+  ];
+  return rows.map(([cid, vtype, sev, desc, reporter, days]) => ({
+    id: uid('RPT-'),
+    channel_id: cid,
+    violation: vtype,
+    severity: sev,
+    description: desc,
+    reporter,
+    evidence: [],
+    created_at: daysAgo(days)
+  }));
+}
+function seedAppeals(){
+  return [
+    { id: uid('AP-'), channel_id:'CH-10237', status:'open', message:'We hold distribution rights for all listed titles and can provide licenses on request.', created_at: daysAgo(0.1) },
+    { id: uid('AP-'), channel_id:'CH-10242', status:'open', message:'The channel only shares free educational statistics, no betting links are posted.', created_at: daysAgo(0.4) },
+    { id: uid('AP-'), channel_id:'CH-10239', status:'open', message:'Broadcasts are limited to twice per day and all subscribers opted in.', created_at: daysAgo(1) }
+  ];
+}
+async function seedIfNeeded(){
+  const flag = await dbGet('meta','seeded');
+  if (flag) return;
+  for (const c of seedChannels()) await dbPut('channels', c);
+  for (const r of seedReports())   await dbPut('reports', r);
+  for (const a of seedAppeals())   await dbPut('appeals', a);
+  await dbPut('meta', { key:'settings', value: DEFAULT_SETTINGS });
+  await dbPut('meta', { key:'seeded', value:true });
+}
+
+/* ------------------------------------------------------------------ API layer */
+const API = {
+  mode: 'local',
+
+  async init(){
+    try {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 1500);
+      const r = await fetch('/api/health', { signal: ctrl.signal });
+      clearTimeout(t);
+      if (r.ok) this.mode = 'remote';
+    } catch(e){ /* fall through to local */ }
+
+    if (this.mode === 'local') await seedIfNeeded();
+    $('modePill').className = 'mode-pill ' + this.mode;
+    $('modePill').innerHTML = `<span class="dot"></span> ${this.mode === 'remote' ? 'API connected' : 'Local engine'}`;
+  },
+
+  async getChannels(){
+    if (this.mode === 'remote'){
+      const r = await fetch('/api/channels'); if (!r.ok) throw new Error('Failed to load channels'); return r.json();
+    }
+    return dbAll('channels');
+  },
+  async getReports(){
+    if (this.mode === 'remote'){
+      const r = await fetch('/api/reports'); if (!r.ok) throw new Error('Failed to load reports'); return r.json();
+    }
+    return (await dbAll('reports')).sort((a,b) => new Date(b.created_at) - new Date(a.created_at));
+  },
+  async getAppeals(){
+    if (this.mode === 'remote'){
+      const r = await fetch('/api/appeals'); if (!r.ok) throw new Error('Failed to load appeals'); return r.json();
+    }
+    return dbAll('appeals');
+  },
+  async getSettings(){
+    if (this.mode === 'remote'){
+      const r = await fetch('/api/settings'); if (!r.ok) throw new Error('Failed to load settings'); return r.json();
+    }
+    const m = await dbGet('meta','settings');
+    return m ? m.value : { ...DEFAULT_SETTINGS };
+  },
+  async saveSettings(s){
+    if (this.mode === 'remote'){
+      const r = await fetch('/api/settings', { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify(s) });
+      if (!r.ok) throw new Error('Failed to save settings');
+      return r.json();
+    }
+    await dbPut('meta', { key:'settings', value:s });
+    return s;
+  },
+
+  /* -------- submitReport — the core write path -------- */
+  async submitReport({ channelId, violation, severity, description, reporter, duration, files }){
+    // ---------- REMOTE ----------
+    if (this.mode === 'remote'){
+      const fd = new FormData();
+      fd.append('channelId', channelId);
+      fd.append('violation', violation);
+      fd.append('severity', severity);
+      fd.append('description', description);
+      fd.append('reporter', reporter);
+      fd.append('duration', duration);
+      files.forEach(f => fd.append('evidence', f, f.name));
+      const r = await fetch('/api/reports', { method:'POST', body: fd });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(data.error || `Server rejected report (HTTP ${r.status})`);
+      return data;
+    }
+
+    // ---------- LOCAL ----------
+    const ch = await dbGet('channels', channelId);
+    if (!ch) throw new Error('Channel not found.');
+    if (ch.status === 'banned') throw new Error('Channel is already banned.');
+
+    // persist evidence blobs first
+    const reportId = uid('RPT-');
+    const evidenceIds = [];
+    for (const f of files){
+      const id = uid('EV-');
+      await dbPut('evidence', { id, report_id: reportId, name: f.name, type: f.type, size: f.size, blob: f });
+      evidenceIds.push(id);
+    }
+
+    // persist report
+    const report = {
+      id: reportId, channel_id: channelId, violation, severity, description,
+      reporter, duration, evidence: evidenceIds, created_at: new Date().toISOString()
+    };
+    await dbPut('reports', report);
+
+    // compute rolling risk score
+    const settings = await this.getSettings();
+    const allReports = await dbAll('reports');
+    const since = Date.now() - settings.windowHours * 3600 * 1000;
+    const recent = allReports.filter(r => r.channel_id === channelId && new Date(r.created_at).getTime() >= since);
+    const score = recent.reduce((s, r) => s + (SEVERITY_WEIGHTS[r.severity] || 0), 0);
+
+    let autoBanned = false;
+    if (settings.autoBan && (score >= settings.scoreThreshold || recent.length >= settings.countThreshold)){
+      await dbPut('channels', { ...ch, status:'banned' });
+      await dbPut('violations', {
+        channel_id: channelId, report_id: reportId, type:'Auto-ban',
+        severity:'critical', description:`Risk score ${score} (threshold ${settings.scoreThreshold})`,
+        created_at: new Date().toISOString()
+      });
+      // auto-create a pending appeal
+      await dbPut('appeals', {
+        id: uid('AP-'), channel_id: channelId, status:'open',
+        message:'Automatically opened after enforcement action.',
+        created_at: new Date().toISOString()
+      });
+      autoBanned = true;
+    }
+
+    return { reportId, autoBanned, score, channelStatus: autoBanned ? 'banned' : ch.status };
+  },
+
+  async unbanChannel(id){
+    if (this.mode === 'remote'){
+      const r = await fetch(`/api/channels/${id}/unban`, { method:'POST' });
+      if (!r.ok) throw new Error('Failed to unban channel');
+      return r.json();
+    }
+    const ch = await dbGet('channels', id);
+    if (!ch) throw new Error('Channel not found.');
+    await dbPut('channels', { ...ch, status:'active' });
+    return { id, status:'active' };
+  },
+
+  async resolveAppeal(id, approve){
+    if (this.mode === 'remote'){
+      const r = await fetch(`/api/appeals/${id}/resolve`, {
+        method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ approve })
+      });
+      if (!r.ok) throw new Error('Failed to resolve appeal');
+      return r.json();
+    }
+    const ap = await dbGet('appeals', id);
+    if (!ap) throw new Error('Appeal not found.');
+    await dbPut('appeals', { ...ap, status: approve ? 'approved' : 'rejected', resolved_at: new Date().toISOString() });
+    if (approve){
+      const ch = await dbGet('channels', ap.channel_id);
+      if (ch) await dbPut('channels', { ...ch, status:'active' });
+    }
+    return { id, status: approve ? 'approved' : 'rejected' };
+  },
+
+  async deleteReport(id){
+    if (this.mode === 'remote'){
+      const r = await fetch(`/api/reports/${id}`, { method:'DELETE' });
+      if (!r.ok) throw new Error('Failed to delete report');
+      return;
+    }
+    const rep = await dbGet('reports', id);
+    if (!rep) return;
+    for (const evId of (rep.evidence || [])) await dbDelete('evidence', evId);
+    await dbDelete('reports', id);
+  },
+
+  /* Returns { url, name, type, size } for a piece of evidence */
+  async getEvidence(evidenceId){
+    if (this.mode === 'remote') return { url: `/api/evidence/${evidenceId}` };
+    const ev = await dbGet('evidence', evidenceId);
+    if (!ev) return null;
+    return { url: URL.createObjectURL(ev.blob), name: ev.name, type: ev.type, size: ev.size };
+  }
+};
+
+/* ------------------------------------------------------------------ state */
+const state = {
+  channels: [], reports: [], appeals: [], settings: { ...DEFAULT_SETTINGS },
+  channelFilter: 'all', channelQuery: '', severityFilter: 'all', reportQuery: '',
+  pendingFiles: [], activeView: 'dashboard'
+};
+
+/* ------------------------------------------------------------------ toasts */
+function toast(msg, type='success'){
+  const icons = {
+    success:'<svg viewBox="0 0 24 24"><path d="m5 13 4 4L19 7"/></svg>',
+    danger :'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/></svg>',
+    info   :'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16h.01"/></svg>',
+    warn   :'<svg viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>'
+  };
+  const el = document.createElement('div');
+  el.className = 'toast ' + type;
+  el.innerHTML = (icons[type] || icons.success) + `<span>${msg}</span>`;
+  $('toasts').appendChild(el);
+  requestAnimationFrame(() => el.classList.add('show'));
+  setTimeout(() => { el.classList.remove('show'); setTimeout(() => el.remove(), 400); }, 3800);
+}
+
+/* ------------------------------------------------------------------ nav */
+function switchView(name){
+  state.activeView = name;
+  document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.view === name));
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + name));
+  closeSidebar();
+  window.scrollTo({ top:0, behavior:'smooth' });
+}
+document.querySelectorAll('.nav-item').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view)));
+
+/* ------------------------------------------------------------------ data refresh */
+async function refreshAll(){
+  try {
+    [state.channels, state.reports, state.appeals, state.settings] = await Promise.all([
+      API.getChannels(), API.getReports(), API.getAppeals(), API.getSettings()
+    ]);
+    renderDashboard();
+    renderChannels();
+    renderReports();
+    renderAppeals();
+    renderSettings();
+    updateNavCounts();
+  } catch (err){
+    console.error(err);
+    toast('Failed to refresh data: ' + esc(err.message), 'danger');
+  }
+}
+function updateNavCounts(){
+  $('navChannelCount').textContent = state.channels.length;
+  $('navReportCount').textContent  = state.reports.length;
+  $('navAppealCount').textContent  = state.appeals.filter(a => a.status === 'open').length;
+}
+
+/* ------------------------------------------------------------------ helpers */
+const channelById = id => state.channels.find(c => c.id === id);
+function statusPill(s){
+  const map = { active:{cls:'ok',label:'Active'}, banned:{cls:'bad',label:'Banned'}, pending:{cls:'warn',label:'Under review'} };
+  const v = map[s] || map.active;
+  return `<span class="pill ${v.cls}"><i></i>${v.label}</span>`;
+}
+function severityBadge(s){ return `<span class="sev ${s}">${s}</span>`; }
+function riskScore(channelId){
+  const since = Date.now() - state.settings.windowHours * 3600 * 1000;
+  return state.reports
+    .filter(r => r.channel_id === channelId && new Date(r.created_at).getTime() >= since)
+    .reduce((s, r) => s + (SEVERITY_WEIGHTS[r.severity] || 0), 0);
+}
+function reportCount24h(channelId){
+  const since = Date.now() - state.settings.windowHours * 3600 * 1000;
+  return state.reports.filter(r => r.channel_id === channelId && new Date(r.created_at).getTime() >= since).length;
+}
+
+/* ------------------------------------------------------------------ dashboard */
+function renderDashboard(){
+  const total  = state.channels.length;
+  const active = state.channels.filter(c => c.status === 'active').length;
+  const banned = state.channels.filter(c => c.status === 'banned').length;
+  const openAp = state.appeals.filter(a => a.status === 'open').length;
+  const reports24 = state.reports.filter(r => Date.now() - new Date(r.created_at).getTime() < 86400000).length;
+
+  $('statsGrid').innerHTML = `
+    <div class="stat-card">
+      <div class="stat-top"><div class="stat-icon i-green"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4"/></svg></div><span class="stat-delta d-up">monitored</span></div>
+      <div class="stat-value">${total}</div><div class="stat-label">Total channels</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-top"><div class="stat-icon i-blue"><svg viewBox="0 0 24 24"><path d="m5 13 4 4L19 7"/></svg></div><span class="stat-delta d-up">${((active/total||0)*100).toFixed(0)}%</span></div>
+      <div class="stat-value">${active}</div><div class="stat-label">Active channels</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-top"><div class="stat-icon i-red"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/></svg></div><span class="stat-delta d-down">${banned} total</span></div>
+      <div class="stat-value">${banned}</div><div class="stat-label">Banned channels</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-top"><div class="stat-icon i-amber"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg></div><span class="stat-delta d-neutral">${openAp} appeals</span></div>
+      <div class="stat-value">${reports24}</div><div class="stat-label">Reports (24h)</div>
+    </div>`;
+
+  // 7-day chart
+  const days = [];
+  for (let i = 6; i >= 0; i--){
+    const d = new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate() - i);
+    days.push({ date: d, label: d.toLocaleDateString('en',{weekday:'short'}), count: 0 });
+  }
+  for (const r of state.reports){
+    const t = new Date(r.created_at); t.setHours(0,0,0,0);
+    const bucket = days.find(d => d.date.getTime() === t.getTime());
+    if (bucket) bucket.count++;
+  }
+  const max = Math.max(1, ...days.map(d => d.count));
+  $('chart').innerHTML = days.map(d => `
+    <div class="bar-col">
+      <span class="bar-value">${d.count}</span>
+      <div class="bar ${d.count === max && max > 0 ? 'peak' : ''}" style="height:${Math.max(6, (d.count/max)*100)}%"></div>
+      <span class="bar-label">${d.label}</span>
+    </div>`).join('');
+
+  // activity feed (latest 8 reports + violations)
+  const recent = [...state.reports].sort((a,b) => new Date(b.created_at) - new Date(a.created_at)).slice(0,8);
+  $('activityList').innerHTML = recent.length ? recent.map(r => {
+    const ch = channelById(r.channel_id);
+    const type = r.severity === 'critical' || r.severity === 'high' ? 'red' : r.severity === 'medium' ? 'amber' : 'green';
+    const icon = type === 'red'
+      ? '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/></svg>'
+      : type === 'amber'
+        ? '<svg viewBox="0 0 24 24"><path d="M12 8v5"/><path d="M12 16h.01"/><circle cx="12" cy="12" r="9"/></svg>'
+        : '<svg viewBox="0 0 24 24"><path d="m5 13 4 4L19 7"/></svg>';
+    return `<li><span class="act-dot ${type}">${icon}</span>
+      <div><div class="act-text"><b>${esc(ch?.name || r.channel_id)}</b> — ${esc(r.violation)}</div>
+      <div class="act-time">${timeAgo(r.created_at)} · ${esc(r.reporter)}</div></div></li>`;
+  }).join('') : `<li style="padding:24px;color:#94a3b8;font-size:12.5px">No reports yet.</li>`;
+}
+
+/* ------------------------------------------------------------------ channels */
+function renderChannels(){
+  const q = state.channelQuery.toLowerCase().trim();
+  const list = state.channels.filter(c => {
+    const okFilter = state.channelFilter === 'all' || c.status === state.channelFilter;
+    const okQ = !q || c.name.toLowerCase().includes(q) || c.handle.toLowerCase().includes(q) || c.id.toLowerCase().includes(q);
+    return okFilter && okQ;
+  });
+  $('channelsSub').textContent = `${state.channels.length} channels · ${state.channels.filter(c=>c.status==='banned').length} banned · ${state.channels.filter(c=>c.status==='pending').length} under review`;
+
+  const tbody = $('channelRows');
+  if (!list.length){
+    tbody.innerHTML = `<tr><td colspan="7"><div class="empty">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>
+      <h4>No channels found</h4><p>Adjust your search or filter.</p></div></td></tr>`;
+    return;
+  }
+  tbody.innerHTML = list.map(c => {
+    const score = riskScore(c.id);
+    const rcount = reportCount24h(c.id);
+    const actions = c.status === 'banned'
+      ? `<button class="btn btn-success btn-sm" onclick="doUnban('${c.id}')">Unban</button>`
+      : `<button class="btn btn-ghost btn-sm" onclick="openReportModal('${c.id}')">Report</button>`;
+    return `<tr>
+      <td><div class="ch-cell">
+        <div class="ch-avatar" style="background:linear-gradient(140deg,${c.color},${c.color}b0)">${initials(c.name)}</div>
+        <div><div class="ch-name">${esc(c.name)}</div><div class="ch-handle">${esc(c.handle)} · ${c.id}</div></div>
+      </div></td>
+      <td>${esc(c.category)}</td>
+      <td>${fmtSubs(c.subscribers)}</td>
+      <td><span class="reports ${score >= state.settings.scoreThreshold ? 'high' : ''}">${score}</span></td>
+      <td><span class="reports ${rcount >= state.settings.countThreshold ? 'high' : ''}">${rcount}</span></td>
+      <td>${statusPill(c.status)}</td>
+      <td><div class="actions-cell">${actions}</div></td>
+    </tr>`;
+  }).join('');
+}
+
+document.querySelectorAll('#channelFilters .chip').forEach(chip => {
+  chip.addEventListener('click', () => {
+    document.querySelectorAll('#channelFilters .chip').forEach(c => c.classList.remove('active'));
+    chip.classList.add('active');
+    state.channelFilter = chip.dataset.filter;
+    renderChannels();
+  });
+});
+$('channelSearch').addEventListener('input', e => { state.channelQuery = e.target.value; renderChannels(); });
+
+async function doUnban(id){
+  const ch = channelById(id);
+  confirmDialog('Unban channel?', `This will restore <b>${esc(ch.name)}</b> and make it discoverable again.`, async () => {
+    try {
+      await API.unbanChannel(id);
+      toast(`<b>${esc(ch.name)}</b> reinstated.`, 'success');
+      await refreshAll();
+    } catch (err){ toast(esc(err.message), 'danger'); }
+  });
+}
+
+/* ------------------------------------------------------------------ reports table */
+function renderReports(){
+  const q = state.reportQuery.toLowerCase().trim();
+  const list = state.reports.filter(r => {
+    const okSev = state.severityFilter === 'all' || r.severity === state.severityFilter;
+    const ch = channelById(r.channel_id);
+    const okQ = !q || r.id.toLowerCase().includes(q) || (ch?.name || '').toLowerCase().includes(q) || r.violation.toLowerCase().includes(q);
+    return okSev && okQ;
+  });
+
+  const tbody = $('reportRows');
+  if (!list.length){
+    tbody.innerHTML = `<tr><td colspan="8"><div class="empty">
+      <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+      <h4>No reports match</h4><p>Try a different filter or file a new report.</p></div></td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = list.map(r => {
+    const ch = channelById(r.channel_id);
+    const ev = r.evidence || [];
+    const evBadge = ev.length ? `<span class="pill ok" style="cursor:pointer" onclick="openEvidence('${r.id}','${ev[0]}')"><i></i>${ev.length} file${ev.length>1?'s':''}</span>` : '<span style="color:#94a3b8">—</span>';
+    return `<tr>
+      <td><span style="font-family:ui-monospace,Menlo,monospace;font-size:12px;color:#64748b">${r.id}</span></td>
+      <td><div class="ch-name">${esc(ch?.name || r.channel_id)}</div><div class="ch-handle">${esc(ch?.handle || '')}</div></td>
+      <td>${esc(r.violation)}</td>
+      <td>${severityBadge(r.severity)}</td>
+      <td>${evBadge}</td>
+      <td>${esc(r.reporter)}</td>
+      <td style="color:#94a3b8;font-size:12.5px;white-space:nowrap">${timeAgo(r.created_at)}</td>
+      <td><div class="actions-cell">
+        <button class="btn btn-ghost btn-sm" onclick="deleteReport('${r.id}')">Retract</button>
+      </div></td>
+    </tr>`;
+  }).join('');
+}
+document.querySelectorAll('#severityFilters .chip').forEach(chip => {
+  chip.addEventListener('click', () => {
+    document.querySelectorAll('#severityFilters .chip').forEach(c => c.classList.remove('active'));
+    chip.classList.add('active');
+    state.severityFilter = chip.dataset.sev;
+    renderReports();
+  });
+});
+$('reportSearch').addEventListener('input', e => { state.reportQuery = e.target.value; renderReports(); });
+
+async function deleteReport(id){
+  confirmDialog('Retract report?', `Report <b>${id}</b> and all its evidence will be permanently removed.`, async () => {
+    try { await API.deleteReport(id); toast('Report retracted.', 'info'); await refreshAll(); }
+    catch (err){ toast(esc(err.message), 'danger'); }
+  });
+}
+
+/* ------------------------------------------------------------------ evidence viewer */
+async function openEvidence(reportId, evidenceId){
+  const rep = state.reports.find(r => r.id === reportId);
+  if (!rep) return;
+  const ev = await API.getEvidence(evidenceId);
+  if (!ev) return toast('Evidence file not found.', 'danger');
+
+  $('evTitle').textContent = ev.name || 'Evidence';
+  $('evMeta').textContent = `${fmtBytes(ev.size || 0)} · ${ev.type || 'file'}`;
+  $('evDownload').href = ev.url;
+  $('evDownload').download = ev.name || 'evidence';
+
+  const v = $('evViewer');
+  if ((ev.type || '').startsWith('image/')){
+    v.innerHTML = `<img src="${ev.url}" alt="${esc(ev.name)}" />`;
+  } else if ((ev.type || '').startsWith('video/')){
+    v.innerHTML = `<video src="${ev.url}" controls></video>`;
+  } else if (ev.type === 'application/pdf'){
+    v.innerHTML = `<iframe src="${ev.url}" title="PDF evidence"></iframe>`;
+  } else {
+    v.innerHTML = `<div class="fallback">Preview not available.<br>Use Download to open the file.</div>`;
+  }
+  $('evidenceOverlay').classList.add('open');
+}
+function closeEvidence(){ $('evidenceOverlay').classList.remove('open'); $('evViewer').innerHTML = ''; }
+
+/* ------------------------------------------------------------------ appeals */
+function renderAppeals(){
+  const open = state.appeals.filter(a => a.status === 'open');
+  const list = $('appealList');
+  if (!open.length){
+    list.innerHTML = `<div class="card"><div class="empty">
+      <svg viewBox="0 0 24 24"><path d="m5 13 4 4L19 7"/></svg>
+      <h4>All caught up</h4><p>There are no pending appeals right now.</p></div></div>`;
+    return;
+  }
+  list.innerHTML = open.map(a => {
+    const ch = channelById(a.channel_id);
+    const lastReport = state.reports.filter(r => r.channel_id === a.channel_id).sort((x,y) => new Date(y.created_at) - new Date(x.created_at))[0];
+    const color = ch?.color || '#128C7E';
+    return `<div class="appeal-card">
+      <div class="ch-avatar" style="background:linear-gradient(140deg,${color},${color}b0)">${initials(ch?.name || 'Unknown')}</div>
+      <div class="appeal-main">
+        <div class="appeal-top">
+          <h4>${esc(ch?.name || a.channel_id)}</h4>
+          <span class="pill warn"><i></i>Pending</span>
+          ${lastReport ? severityBadge(lastReport.severity) : ''}
+        </div>
+        <div class="appeal-reason"><b>Banned for:</b> ${esc(lastReport?.violation || 'Policy violation')}</div>
+        <div class="appeal-reason" style="margin-top:4px;color:#64748b">“${esc(a.message)}”</div>
+        <div class="appeal-meta">${esc(ch?.handle || '')} · ${esc(a.channel_id)} · submitted ${timeAgo(a.created_at)}</div>
+      </div>
+      <div class="appeal-actions">
+        <button class="btn btn-ghost btn-sm" onclick="resolveAppeal('${a.id}', false)">Reject</button>
+        <button class="btn btn-primary btn-sm" onclick="resolveAppeal('${a.id}', true)">Approve</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+async function resolveAppeal(id, approve){
+  const ap = state.appeals.find(a => a.id === id);
+  const ch = channelById(ap.channel_id);
+  const label = approve ? 'Approve appeal?' : 'Reject appeal?';
+  const msg = approve
+    ? `This will restore <b>${esc(ch?.name || ap.channel_id)}</b> and clear the ban.`
+    : `The ban on <b>${esc(ch?.name || ap.channel_id)}</b> will remain in place.`;
+  confirmDialog(label, msg, async () => {
+    try {
+      await API.resolveAppeal(id, approve);
+      toast(approve ? 'Appeal approved — channel restored.' : 'Appeal rejected — ban upheld.', approve ? 'success' : 'danger');
+      await refreshAll();
+    } catch (err){ toast(esc(err.message), 'danger'); }
+  });
+}
+
+/* ------------------------------------------------------------------ settings */
+function renderSettings(){
+  const s = state.settings;
+  $('settingsGrid').innerHTML = `
+    <div class="card">
+      <div class="card-head"><h3>Auto-enforcement</h3></div>
+      <div class="setting-row">
+        <div class="st"><h4>Automatic bans</h4><p>Suspend a channel automatically when its rolling risk score crosses the threshold.</p></div>
+        <label class="switch"><input type="checkbox" id="sAutoBan" ${s.autoBan?'checked':''} /><span class="slider"></span></label>
+      </div>
+      <div class="setting-row">
+        <div class="st"><h4>Risk score threshold</h4><p>Critical = 10, High = 5, Medium = 2, Low = 1. Ban at or above this score within the window.</p></div>
+        <input type="number" id="sScore" min="1" max="100" value="${s.scoreThreshold}" style="width:80px;padding:8px;border:1px solid var(--border);border-radius:8px;text-align:center;font-family:inherit" />
+      </div>
+      <div class="setting-row">
+        <div class="st"><h4>Report count threshold</h4><p>Ban when this many reports land inside the window, regardless of score.</p></div>
+        <input type="number" id="sCount" min="1" max="100" value="${s.countThreshold}" style="width:80px;padding:8px;border:1px solid var(--border);border-radius:8px;text-align:center;font-family:inherit" />
+      </div>
+      <div class="setting-row">
+        <div class="st"><h4>Rolling window (hours)</h4><p>Time window used to compute risk score and report count.</p></div>
+        <input type="number" id="sWindow" min="1" max="168" value="${s.windowHours}" style="width:80px;padding:8px;border:1px solid var(--border);border-radius:8px;text-align:center;font-family:inherit" />
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>Policy</h3></div>
+      <div class="setting-row">
+        <div class="st"><h4>Allow appeals</h4><p>Banned channels may contest enforcement within 30 days.</p></div>
+        <label class="switch"><input type="checkbox" id="sAppeals" ${s.allowAppeals?'checked':''} /><span class="slider"></span></label>
+      </div>
+      <div class="setting-row">
+        <div class="st"><h4>Notify channel admins</h4><p>Send a WhatsApp notification when a report results in a ban.</p></div>
+        <label class="switch"><input type="checkbox" id="sNotify" ${s.notifyAdmins?'checked':''} /><span class="slider"></span></label>
+      </div>
+      <div class="setting-row">
+        <div class="st"><h4>Default ban duration</h4><p>Applied to auto-bans unless a report specifies otherwise.</p></div>
+        <select id="sDuration" style="padding:8px;border:1px solid var(--border);border-radius:8px;font-family:inherit;font-size:13px">
+          <option ${s.defaultDuration==='24 hours'?'selected':''}>24 hours</option>
+          <option ${s.defaultDuration==='7 days'?'selected':''}>7 days</option>
+          <option ${s.defaultDuration==='30 days'?'selected':''}>30 days</option>
+          <option ${s.defaultDuration==='Permanent'?'selected':''}>Permanent</option>
+        </select>
+      </div>
+      <div style="padding:16px 18px;border-top:1px solid var(--border)">
+        <button class="btn btn-primary" onclick="saveSettings()">Save settings</button>
+      </div>
+    </div>`;
+}
+async function saveSettings(){
+  const next = {
+    ...state.settings,
+    autoBan: $('sAutoBan').checked,
+    allowAppeals: $('sAppeals').checked,
+    notifyAdmins: $('sNotify').checked,
+    scoreThreshold: Math.max(1, parseInt($('sScore').value) || 20),
+    countThreshold: Math.max(1, parseInt($('sCount').value) || 10),
+    windowHours: Math.max(1, parseInt($('sWindow').value) || 24),
+    defaultDuration: $('sDuration').value
+  };
+  try {
+    await API.saveSettings(next);
+    state.settings = next;
+    toast('Settings saved.', 'success');
+    renderChannels();
+    renderDashboard();
+  } catch (err){ toast(esc(err.message), 'danger'); }
+}
+
+/* ------------------------------------------------------------------ report modal */
+function openReportModal(preselectId){
+  const sel = $('rChannel');
+  const available = state.channels.filter(c => c.status !== 'banned');
+  if (!available.length){ toast('No channels available to report.', 'warn'); return; }
+  sel.innerHTML = available.map(c => `<option value="${c.id}">${esc(c.name)} — ${esc(c.handle)}</option>`).join('');
+  if (preselectId) sel.value = preselectId;
+
+  // violation options
+  const v = $('rViolation');
+  v.innerHTML = '<option value="">Select a violation…</option>' +
+    VIOLATION_TYPES.map(t => `<option value="${t.value}" data-default="${t.defaultSeverity}">${t.value}</option>`).join('');
+
+  $('rSeverity').value = 'medium';
+  $('rDescription').value = '';
+  $('descCount').textContent = '0';
+  $('rReporter').value = 'Aarav Khan';
+  $('rDuration').value = state.settings.defaultDuration;
+  $('rEscalate').checked = false;
+  clearPendingFiles();
+  ['fChannel','fViolation','fSeverity','fDescription'].forEach(id => $(id).classList.remove('error'));
+
+  $('reportOverlay').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+function closeReportModal(){
+  $('reportOverlay').classList.remove('open');
+  document.body.style.overflow = '';
+  clearPendingFiles();
+}
+$('rViolation').addEventListener('change', e => {
+  const opt = e.target.selectedOptions[0];
+  if (opt?.dataset.default) $('rSeverity').value = opt.dataset.default;
+});
+$('rDescription').addEventListener('input', e => { $('descCount').textContent = e.target.value.length; });
+
+/* ----- file handling ----- */
+function clearPendingFiles(){
+  state.pendingFiles.forEach(f => { if (f.previewUrl) URL.revokeObjectURL(f.previewUrl); });
+  state.pendingFiles = [];
+  renderFileList();
+}
+function renderFileList(){
+  const list = $('fileList');
+  list.innerHTML = state.pendingFiles.map((f, i) => {
+    const isImg = f.type.startsWith('image/');
+    const thumb = isImg && f.previewUrl
+      ? `<img src="${f.previewUrl}" alt="" />`
+      : `<svg viewBox="0 0 24 24">${f.type === 'application/pdf'
+          ? '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>'
+          : '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/>'}</svg>`;
+    return `<div class="file-item">
+      <div class="file-thumb">${thumb}</div>
+      <div class="file-info">
+        <div class="file-name">${esc(f.name)}</div>
+        <div class="file-size">${fmtBytes(f.size)}</div>
+      </div>
+      <button class="file-remove" onclick="removeFile(${i})" aria-label="Remove">
+        <svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>`;
+  }).join('');
+}
+function removeFile(i){
+  const f = state.pendingFiles[i];
+  if (f?.previewUrl) URL.revokeObjectURL(f.previewUrl);
+  state.pendingFiles.splice(i, 1);
+  renderFileList();
+}
+function addFiles(fileList){
+  const incoming = Array.from(fileList);
+  for (const f of incoming){
+    if (state.pendingFiles.length >= MAX_FILES) { toast(`Maximum ${MAX_FILES} files per report.`, 'warn'); break; }
+    if (!ALLOWED_TYPES.includes(f.type))       { toast(`Unsupported file type: ${esc(f.name)}`, 'warn'); continue; }
+    if (f.size > MAX_FILE_BYTES)                { toast(`${esc(f.name)} exceeds 10 MB.`, 'warn'); continue; }
+    if (state.pendingFiles.some(x => x.name === f.name && x.size === f.size)) continue;
+    if (f.type.startsWith('image/')) f.previewUrl = URL.createObjectURL(f);
+    state.pendingFiles.push(f);
+  }
+  renderFileList();
+}
+const dropzone = $('dropzone');
+const fileInput = $('fileInput');
+dropzone.addEventListener('click', () => fileInput.click());
+dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('drag'); });
+dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag'));
+dropzone.addEventListener('drop', e => {
+  e.preventDefault(); dropzone.classList.remove('drag');
+  addFiles(e.dataTransfer.files);
+});
+fileInput.addEventListener('change', e => { addFiles(e.target.files); fileInput.value = ''; });
+
+/* ----- submit ----- */
+async function submitReport(){
+  const channelId   = $('rChannel').value;
+  const violation   = $('rViolation').value;
+  const severity    = $('rSeverity').value;
+  const description = $('rDescription').value.trim();
+  const reporter    = $('rReporter').value.trim() || 'Anonymous';
+  const duration    = $('rDuration').value;
+  const escalate    = $('rEscalate').checked;
+
+  let ok = true;
+  $('fViolation').classList.toggle('error', !violation); if (!violation) ok = false;
+  $('fDescription').classList.toggle('error', description.length < 10); if (description.length < 10) ok = false;
+  if (!ok){ toast('Please complete all required fields.', 'warn'); return; }
+
+  const btn = $('submitReportBtn');
+  btn.disabled = true;
+  const orig = btn.textContent;
+  btn.textContent = 'Submitting…';
+
+  try {
+    const res = await API.submitReport({
+      channelId, violation, severity, description, reporter, duration,
+      files: state.pendingFiles
+    });
+
+    closeReportModal();
+
+    if (res.autoBanned || escalate){
+      toast(`Report filed. <b>${esc(channelById(channelId)?.name || channelId)}</b> banned automatically.`, 'danger');
+    } else {
+      toast(`Report filed successfully. Risk score: ${res.score}.`, 'success');
+    }
+    await refreshAll();
+  } catch (err){
+    toast(`<b>Report failed:</b> ${esc(err.message)}`, 'danger');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = orig;
+  }
+}
+
+/* ------------------------------------------------------------------ confirm dialog */
+let confirmCallback = null;
+function confirmDialog(title, msg, cb){
+  $('cfTitle').textContent = title;
+  $('cfMsg').innerHTML = msg;
+  confirmCallback = cb;
+  $('confirmOverlay').classList.add('open');
+}
+function closeConfirm(){ $('confirmOverlay').classList.remove('open'); confirmCallback = null; }
+$('cfOk').addEventListener('click', async () => {
+  const cb = confirmCallback; closeConfirm(); if (cb) await cb();
+});
+
+/* ------------------------------------------------------------------ global search */
+$('globalSearch').addEventListener('input', e => {
+  const v = e.target.value;
+  if (state.activeView === 'reports'){ $('reportSearch').value = v; state.reportQuery = v; renderReports(); }
+  else { $('channelSearch').value = v; state.channelQuery = v; renderChannels(); if (v.trim()) switchView('channels'); }
+});
+
+/* ------------------------------------------------------------------ overlays / keys */
+$('reportOverlay').addEventListener('click', e => { if (e.target === $('reportOverlay')) closeReportModal(); });
+$('evidenceOverlay').addEventListener('click', e => { if (e.target === $('evidenceOverlay')) closeEvidence(); });
+$('confirmOverlay').addEventListener('click', e => { if (e.target === $('confirmOverlay')) closeConfirm(); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape'){
+    if ($('reportOverlay').classList.contains('open')) closeReportModal();
+    else if ($('evidenceOverlay').classList.contains('open')) closeEvidence();
+    else if ($('confirmOverlay').classList.contains('open')) closeConfirm();
+  }
+});
+
+/* ------------------------------------------------------------------ mobile sidebar */
+function closeSidebar(){ $('sidebar').classList.remove('open'); $('scrim').classList.remove('show'); }
+$('menuBtn').addEventListener('click', () => { $('sidebar').classList.add('open'); $('scrim').classList.add('show'); });
+$('scrim').addEventListener('click', closeSidebar);
+
+/* ------------------------------------------------------------------ boot */
+(async function boot(){
+  await API.init();
+  await refreshAll();
+  if (API.mode === 'local'){
+    toast('Running on the local engine. Start the API server for shared moderation.', 'info');
+  } else {
+    toast('Connected to moderation API.', 'success');
+  }
+})();
+</script>
+</body>
+</html>
